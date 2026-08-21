@@ -60,6 +60,18 @@ export class MixImageOption implements EditOption {
   height: number;
   blendMode: drawing.BlendMode | undefined;
 
+  /**
+   * leftover: overlay EXIF rotate applies to the overlay handle, not the base.
+   *
+   * MixImage decodes the mix target into `targetPixelMap` and draws it onto `pixelMap`.
+   * The leftover called `pixelMap.rotate(exifRotate)`, which warps the base canvas
+   * whenever the overlay has non-1 EXIF orientation (6 = 90°, 3 = 180°).
+   * Always return the overlay id so rotate/scale/draw stay on the mix target.
+   */
+  static selectExifPixelMap(base: image.PixelMap, overlay: image.PixelMap): image.PixelMap {
+    return overlay;
+  }
+
   async handle(pixelMap: image.PixelMap): Promise<image.PixelMap> {
     let canvas = new drawing.Canvas(pixelMap);
     let brush = new drawing.Brush();
@@ -70,25 +82,34 @@ export class MixImageOption implements EditOption {
     canvas.attachBrush(brush);
 
     const imageSource: image.ImageSource = image.createImageSource(this.target.buffer);
-    let decodingOptions: image.DecodingOptions = {
-      sampleSize: 1,
-      editable: true,
-    };
-    let targetPixelMap: image.PixelMap = await imageSource.createPixelMap(decodingOptions);
-    let exifRotate: number = 0;
-
     try {
-      let imageProperty = await imageSource.getImageProperty(image.PropertyKey.ORIENTATION);
-      exifRotate = ImageUtils.parseExifRotate(imageProperty);
-      await pixelMap.rotate(exifRotate % 360);
-    } catch (e) {
-      // Handle error if needed
-    }
+      let decodingOptions: image.DecodingOptions = {
+        sampleSize: 1,
+        editable: true,
+      };
+      let targetPixelMap: image.PixelMap = await imageSource.createPixelMap(decodingOptions);
+      try {
+        let exifRotate: number = 0;
 
-    let scaleOption: ScaleOption = new ScaleOption(this.width, this.height, false, true);
-    await scaleOption.handle(targetPixelMap);
-    canvas.drawImage(targetPixelMap, this.x, this.y);
-    canvas.detachBrush();
+        try {
+          let imageProperty = await imageSource.getImageProperty(image.PropertyKey.ORIENTATION);
+          exifRotate = ImageUtils.parseExifRotate(imageProperty);
+          // leftover: rotate targetPixelMap (overlay), never pixelMap (base).
+          await MixImageOption.selectExifPixelMap(pixelMap, targetPixelMap).rotate(exifRotate % 360);
+        } catch (e) {
+          // Handle error if needed
+        }
+
+        let scaleOption: ScaleOption = new ScaleOption(this.width, this.height, false, true);
+        await scaleOption.handle(targetPixelMap);
+        canvas.drawImage(targetPixelMap, this.x, this.y);
+        canvas.detachBrush();
+      } finally {
+        targetPixelMap.release();
+      }
+    } finally {
+      imageSource.release();
+    }
 
     return pixelMap;
   }
