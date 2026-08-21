@@ -1,6 +1,7 @@
 export { ImageEditor } from './src/main/ets/components/ImageEditor'
 export { AddTextOption } from './src/main/ets/components/option/AddTextOption'
 export { ClipOption } from './src/main/ets/components/option/ClipOption'
+export { ColorOption } from './src/main/ets/components/option/ColorOption'
 export { DrawOption } from './src/main/ets/components/option/DrawOption'
 export { FlipOption } from './src/main/ets/components/option/FlipOption'
 export { ImageMergeOption } from './src/main/ets/components/option/ImageMergeOption'
