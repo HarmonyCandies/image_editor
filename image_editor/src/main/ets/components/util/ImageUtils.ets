@@ -1,3 +1,5 @@
+import { ExifTransform, parseExif } from './exifOrientation';
+
 export class ImageUtils {
   static calcScale(minWidth: number, minHeight: number, width: number, height: number,): number {
     let scaleW = width / minWidth
@@ -9,6 +11,12 @@ export class ImageUtils {
     return Math.max(1, Math.min(scaleW, scaleH))
   }
 
+  // Flip then clockwise rotate. Host-testable mapping lives in exifOrientation.ts.
+  static parseExif(orientation: string): ExifTransform {
+    return parseExif(orientation);
+  }
+
+  // Rotate-only leftover used by MixImageOption. Does not apply 2/4/5/7 flips.
   // 1	上	左	0°
   // 2	上	右	水平翻转
   // 3	下	右	180°

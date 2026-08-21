@@ -1,6 +1,7 @@
 import { ImageMergeOption } from "./option/ImageMergeOption";
 import { image } from "@kit.ImageKit";
 import { ImageUtils } from "./util/ImageUtils";
+import { FlipOption } from "./option/FlipOption";
 import { EditOption } from "./option/Option";
 import resourceManager from "@ohos.resourceManager";
 
@@ -80,7 +81,12 @@ export class ImageEditor {
     let exifRotate: number = 0;
     try {
       let imageProperty = await imageSource.getImageProperty(image.PropertyKey.ORIENTATION);
-      exifRotate = ImageUtils.parseExifRotate(imageProperty);
+      let exif = ImageUtils.parseExif(imageProperty);
+      exifRotate = exif.degree;
+      let flipOption = new FlipOption(exif.horizontal, exif.vertical);
+      if (!flipOption.canIgnore()) {
+        pixelMap = await flipOption.handle(pixelMap);
+      }
       await pixelMap.rotate(exifRotate % 360);
     } catch (e) {
     }
